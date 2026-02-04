@@ -1,0 +1,10 @@
+FROM confluentinc/cp-kafka-connect:7.4.0
+
+USER root
+
+# Для Red Hat UBI используем microdnf
+RUN microdnf update -y && \
+    microdnf install -y jq curl openssl && \
+    microdnf clean all
+
+USER appuser

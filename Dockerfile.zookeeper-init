@@ -1,0 +1,7 @@
+FROM confluentinc/cp-kafka:7.4.0
+
+COPY scripts/init-zookeeper.sh /scripts/init-zookeeper.sh
+COPY scripts/init-zookeeper-secondary.sh /scripts/init-zookeeper-secondary.sh
+RUN chmod +x /scripts/*.sh
+
+CMD ["/bin/bash", "-c", "/scripts/init-zookeeper.sh && /scripts/init-zookeeper-secondary.sh"]

@@ -1,0 +1,709 @@
+services:
+  # ========== PRIMARY CLUSTER ==========
+  zookeeper-primary:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: zookeeper-primary
+    hostname: zookeeper-1
+    ports:
+      - "2181:2181"
+      - "2281:2281"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_SERVER_ID: 1
+       
+      # SSL настройки
+      ZOOKEEPER_CLIENT_SECURE: "true"
+      ZOOKEEPER_SECURE_CLIENT_PORT: 2281
+      ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/zookeeper-1.keystore.jks
+      ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      ZOOKEEPER_SSL_CLIENT_AUTH: need
+      ZOOKEEPER_SERVER_CNXN_FACTORY: org.apache.zookeeper.server.NettyServerCnxnFactory
+        
+      # X.509 аутентификация
+      ZOOKEEPER_AUTH_PROVIDER_X509: org.apache.zookeeper.server.auth.X509AuthenticationProvider
+      ZOOKEEPER_SSL_AUTH_PROVIDER: x509
+        
+      # Отключите SASL
+      ZOOKEEPER_ENABLE_AUTHPROVIDER_SASL: "false"
+        
+      ZOOKEEPER_OPTS: >
+        -Dzookeeper.authProvider.1=org.apache.zookeeper.server.auth.X509AuthenticationProvider
+        -Dzookeeper.ssl.authProvider=x509
+        
+      ZOOKEEPER_4LW_COMMANDS_WHITELIST: srvr,ruok,mntr,conf
+        
+    volumes:
+      - ./data/zookeeper-primary:/var/lib/zookeeper/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+        
+  
+  # ========== PRIMARY CLUSTER ==========
+  kafka-primary-1:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-primary-1
+    hostname: kafka-primary-1
+    depends_on:
+      - zookeeper-primary
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper-1:2281"
+      KAFKA_CLUSTER_ID: "yn6SC4OKQ7yNky9EkCR64Q" 
+      # SSL для ZooKeeper
+      KAFKA_ZOOKEEPER_SSL_CLIENT_ENABLE: "true"
+      KAFKA_ZOOKEEPER_CLIENT_CNXN_SOCKET: org.apache.zookeeper.ClientCnxnSocketNetty
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-primary-1.keystore.jks
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_CLIENT_AUTH: required
+        
+      # ACL на основе сертификатов
+      KAFKA_ZOOKEEPER_SET_ACL: "false"
+      #KAFKA_ZOOKEEPER_SASL_ENABLED: "false"
+        
+      # Настройки Kafka Broker
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SSL,EXTERNAL:SSL
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-primary-1:9092,EXTERNAL://kafka-primary-1:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-primary-1.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_SSL_KEY_PASSWORD: changeit
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_SSL_CLIENT_AUTH: required
+      
+      # ACL настройки - ИСПРАВЛЕННЫЕ
+      KAFKA_AUTHORIZER_CLASS_NAME: "kafka.security.authorizer.AclAuthorizer"
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+      # Super users должны быть в формате User:<principal>
+      KAFKA_SUPER_USERS: "User:admin;User:kafka-primary-1;User:kafka-primary-2;User:kafka-primary-3;User:client;User:kafka-mirrormaker"
+      # ИСПРАВЛЕННЫЕ правила маппирования
+      KAFKA_SSL_PRINCIPAL_MAPPING_RULES: "RULE:^CN=([^,]*?),O=KafkaTest.*$/$1/"
+      
+      # Общие настройки
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_SSL_KEYSTORE_TYPE: JKS
+      KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+      KAFKA_SSL_PROTOCOL: TLS
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      
+      
+      # ДОБАВИТЬ эти настройки:
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: ""  # Пустая строка
+      KAFKA_SASL_ENABLED_MECHANISMS: ""  # Пустая строка
+
+      KAFKA_OPTS: >
+        -Djava.security.auth.login.config=/dev/null
+        -Dzookeeper.sasl.client=false
+        -Dzookeeper.sasl.clientconfig=
+    volumes:
+      - ./data/kafka-primary-1:/var/lib/kafka/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+  
+  
+  kafka-primary-2:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-primary-2
+    hostname: kafka-primary-2
+    depends_on:
+      - kafka-primary-1
+    ports:
+      - "9094:9092"
+      - "9095:9093"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper-1:2281"
+      KAFKA_CLUSTER_ID: "yn6SC4OKQ7yNky9EkCR64Q" 
+      KAFKA_ZOOKEEPER_SSL_CLIENT_ENABLE: "true"
+      KAFKA_ZOOKEEPER_CLIENT_CNXN_SOCKET: org.apache.zookeeper.ClientCnxnSocketNetty
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-primary-2.keystore.jks
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_CLIENT_AUTH: required
+      KAFKA_ZOOKEEPER_SET_ACL: "false"
+      #KAFKA_ZOOKEEPER_SASL_ENABLED: "false"
+      
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SSL,EXTERNAL:SSL
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-primary-2:9092,EXTERNAL://kafka-primary-2:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-primary-2.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_SSL_KEY_PASSWORD: changeit
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_SSL_CLIENT_AUTH: required
+      
+      # ACL настройки - ИСПРАВЛЕННЫЕ
+      KAFKA_AUTHORIZER_CLASS_NAME: "kafka.security.authorizer.AclAuthorizer"
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+      KAFKA_SUPER_USERS: "User:admin;User:kafka-primary-1;User:kafka-primary-2;User:kafka-primary-3;User:client;User:kafka-mirrormaker"
+      KAFKA_SSL_PRINCIPAL_MAPPING_RULES: "RULE:^CN=([^,]*?),O=KafkaTest.*$/$1/"
+      
+      # Общие настройки
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_SSL_KEYSTORE_TYPE: JKS
+      KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+      KAFKA_SSL_PROTOCOL: TLS
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      
+      # ДОБАВИТЬ эти настройки:
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: ""  # Пустая строка
+      KAFKA_SASL_ENABLED_MECHANISMS: ""  # Пустая строка
+      
+      KAFKA_OPTS: >
+        -Djava.security.auth.login.config=/dev/null
+        -Dzookeeper.sasl.client=false
+        -Dzookeeper.sasl.clientconfig=
+    volumes:
+      - ./data/kafka-primary-2:/var/lib/kafka/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+
+  kafka-primary-3:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-primary-3
+    hostname: kafka-primary-3
+    depends_on:
+      - kafka-primary-1
+      - kafka-primary-2
+    ports:
+      - "9096:9092"
+      - "9097:9093"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper-1:2281"
+      KAFKA_CLUSTER_ID: "yn6SC4OKQ7yNky9EkCR64Q" 
+      KAFKA_ZOOKEEPER_SSL_CLIENT_ENABLE: "true"
+      KAFKA_ZOOKEEPER_CLIENT_CNXN_SOCKET: org.apache.zookeeper.ClientCnxnSocketNetty
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-primary-3.keystore.jks
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_CLIENT_AUTH: required
+      KAFKA_ZOOKEEPER_SET_ACL: "false"
+      #KAFKA_ZOOKEEPER_SASL_ENABLED: "false"
+      
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SSL,EXTERNAL:SSL
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-primary-3:9092,EXTERNAL://kafka-primary-3:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-primary-3.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_SSL_KEY_PASSWORD: changeit
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_SSL_CLIENT_AUTH: required
+      
+      # ACL настройки
+      KAFKA_AUTHORIZER_CLASS_NAME: "kafka.security.authorizer.AclAuthorizer"
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+      KAFKA_SUPER_USERS: "User:admin;User:kafka-primary-1;User:kafka-primary-2;User:kafka-primary-3;User:client;User:kafka-mirrormaker"
+      KAFKA_SSL_PRINCIPAL_MAPPING_RULES: "RULE:^CN=([^,]*?),O=KafkaTest.*$/$1/"
+      
+      # Общие настройки
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_SSL_KEYSTORE_TYPE: JKS
+      KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+      KAFKA_SSL_PROTOCOL: TLS
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      
+            # ДОБАВИТЬ эти настройки:
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: ""  # Пустая строка
+      KAFKA_SASL_ENABLED_MECHANISMS: ""  # Пустая строка
+      KAFKA_OPTS: >
+        -Djava.security.auth.login.config=/dev/null
+        -Dzookeeper.sasl.client=false
+        -Dzookeeper.sasl.clientconfig=
+    volumes:
+      - ./data/kafka-primary-3:/var/lib/kafka/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  # ========== SECONDARY CLUSTER ==========
+  zookeeper-secondary:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: zookeeper-secondary
+    hostname: zookeeper-2
+    ports:
+      - "2282:2181"
+      - "2382:2381"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_SERVER_ID: 2
+      
+      # SSL настройки для ZooKeeper
+      ZOOKEEPER_CLIENT_SECURE: "true"
+      ZOOKEEPER_SECURE_CLIENT_PORT: 2381
+      ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/zookeeper-2.keystore.jks
+      ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      ZOOKEEPER_SSL_CLIENT_AUTH: need
+      ZOOKEEPER_SERVER_CNXN_FACTORY: org.apache.zookeeper.server.NettyServerCnxnFactory
+      
+      # X.509 аутентификация
+      ZOOKEEPER_AUTH_PROVIDER_X509: org.apache.zookeeper.server.auth.X509AuthenticationProvider
+      ZOOKEEPER_SSL_AUTH_PROVIDER: x509
+        
+      # Отключите SASL
+      ZOOKEEPER_ENABLE_AUTHPROVIDER_SASL: "false"
+        
+      ZOOKEEPER_OPTS: >
+        -Dzookeeper.authProvider.1=org.apache.zookeeper.server.auth.X509AuthenticationProvider
+        -Dzookeeper.ssl.authProvider=x509
+        
+      # Разрешить команды
+      ZOOKEEPER_4LW_COMMANDS_WHITELIST: srvr,ruok,mntr,conf
+      
+    volumes:
+      - ./data/zookeeper-secondary:/var/lib/zookeeper/data
+      - ./secrets:/etc/kafka/secrets:ro
+
+
+
+  # ========== SECONDARY CLUSTER ==========
+  kafka-secondary-1:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-secondary-1
+    hostname: kafka-secondary-1
+    depends_on:
+      zookeeper-secondary:
+        condition: service_healthy
+    ports:
+      - "9192:9092"
+      - "9193:9093"
+    environment:
+      KAFKA_BROKER_ID: 101
+      KAFKA_CLUSTER_ID: "NClvHq8WQUKiCsJ5ez2gOw"
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper-2:2381"
+      KAFKA_ZOOKEEPER_SSL_CLIENT_ENABLE: "true"
+      KAFKA_ZOOKEEPER_CLIENT_CNXN_SOCKET: org.apache.zookeeper.ClientCnxnSocketNetty
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-secondary-1.keystore.jks
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_CLIENT_AUTH: required
+      KAFKA_ZOOKEEPER_SET_ACL: "false"
+      #KAFKA_ZOOKEEPER_SASL_ENABLED: "false"
+      
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SSL,EXTERNAL:SSL
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-secondary-1:9092,EXTERNAL://kafka-secondary-1:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-secondary-1.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_SSL_KEY_PASSWORD: changeit
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_SSL_CLIENT_AUTH: required
+      
+      # ACL настройки - ИСПРАВЛЕННЫЕ
+      KAFKA_AUTHORIZER_CLASS_NAME: "kafka.security.authorizer.AclAuthorizer"
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+      KAFKA_SUPER_USERS: "User:admin;User:kafka-secondary-1;User:kafka-secondary-2;User:kafka-secondary-3;User:client;User:kafka-mirrormaker"
+      KAFKA_SSL_PRINCIPAL_MAPPING_RULES: "RULE:^CN=([^,]*?),O=KafkaTest.*$/$1/"
+      
+      # Общие настройки
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_SSL_KEYSTORE_TYPE: JKS
+      KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+      KAFKA_SSL_PROTOCOL: TLS
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      
+            # ДОБАВИТЬ эти настройки:
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: ""  # Пустая строка
+      KAFKA_SASL_ENABLED_MECHANISMS: ""  # Пустая строка
+      KAFKA_OPTS: >
+        -Djava.security.auth.login.config=/dev/null
+        -Dzookeeper.sasl.client=false
+        -Dzookeeper.sasl.clientconfig=
+    volumes:
+      - ./data/kafka-secondary-1:/var/lib/kafka/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+
+  kafka-secondary-2:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-secondary-2
+    hostname: kafka-secondary-2
+    depends_on:
+      - kafka-secondary-1
+    ports:
+      - "9194:9092"
+      - "9195:9093"
+    environment:
+      KAFKA_BROKER_ID: 102
+      KAFKA_CLUSTER_ID: "NClvHq8WQUKiCsJ5ez2gOw"
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper-2:2381"
+      KAFKA_ZOOKEEPER_SSL_CLIENT_ENABLE: "true"
+      KAFKA_ZOOKEEPER_CLIENT_CNXN_SOCKET: org.apache.zookeeper.ClientCnxnSocketNetty
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-secondary-2.keystore.jks
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_CLIENT_AUTH: required
+      KAFKA_ZOOKEEPER_SET_ACL: "false"
+      #KAFKA_ZOOKEEPER_SASL_ENABLED: "false"
+      
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SSL,EXTERNAL:SSL
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-secondary-2:9092,EXTERNAL://kafka-secondary-2:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-secondary-2.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_SSL_KEY_PASSWORD: changeit
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_SSL_CLIENT_AUTH: required
+      
+      # ACL настройки - ИСПРАВЛЕННЫЕ
+      KAFKA_AUTHORIZER_CLASS_NAME: "kafka.security.authorizer.AclAuthorizer"
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+      KAFKA_SUPER_USERS: "User:admin;User:kafka-secondary-1;User:kafka-secondary-2;User:kafka-secondary-3;User:client;User:kafka-mirrormaker"
+      KAFKA_SSL_PRINCIPAL_MAPPING_RULES: "RULE:^CN=([^,]*?),O=KafkaTest.*$/$1/"
+      
+      # Общие настройки
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_SSL_KEYSTORE_TYPE: JKS
+      KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+      KAFKA_SSL_PROTOCOL: TLS
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      
+            # ДОБАВИТЬ эти настройки:
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: ""  # Пустая строка
+      KAFKA_SASL_ENABLED_MECHANISMS: ""  # Пустая строка
+      KAFKA_OPTS: >
+        -Djava.security.auth.login.config=/dev/null
+        -Dzookeeper.sasl.client=false
+        -Dzookeeper.sasl.clientconfig=
+      
+    volumes:
+      - ./data/kafka-secondary-2:/var/lib/kafka/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+
+  kafka-secondary-3:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-secondary-3
+    hostname: kafka-secondary-3
+    depends_on:
+      - kafka-secondary-1
+      - kafka-secondary-2
+    ports:
+      - "9196:9092"
+      - "9197:9093"
+    environment:
+      KAFKA_BROKER_ID: 103
+      KAFKA_CLUSTER_ID: "NClvHq8WQUKiCsJ5ez2gOw"
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper-2:2381"
+      KAFKA_ZOOKEEPER_SSL_CLIENT_ENABLE: "true"
+      KAFKA_ZOOKEEPER_CLIENT_CNXN_SOCKET: org.apache.zookeeper.ClientCnxnSocketNetty
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-secondary-3.keystore.jks
+      KAFKA_ZOOKEEPER_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_ZOOKEEPER_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_ZOOKEEPER_SSL_CLIENT_AUTH: required
+      KAFKA_ZOOKEEPER_SET_ACL: "false"
+      #KAFKA_ZOOKEEPER_SASL_ENABLED: "false"
+      
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SSL,EXTERNAL:SSL
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-secondary-3:9092,EXTERNAL://kafka-secondary-3:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-secondary-3.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: changeit
+      KAFKA_SSL_KEY_PASSWORD: changeit
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_SSL_CLIENT_AUTH: required
+      
+      # ACL настройки - ЕДИНЫЕ С PRIMARY КЛАСТЕРОМ
+      KAFKA_AUTHORIZER_CLASS_NAME: "kafka.security.authorizer.AclAuthorizer"
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "true"
+      KAFKA_SUPER_USERS: "User:admin;User:kafka-secondary-1;User:kafka-secondary-2;User:kafka-secondary-3;User:client;User:kafka-mirrormaker"
+      KAFKA_SSL_PRINCIPAL_MAPPING_RULES: "RULE:^CN=([^,]*?),O=KafkaTest.*$/$1/"
+      
+      # Общие настройки
+      KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      KAFKA_SSL_KEYSTORE_TYPE: JKS
+      KAFKA_SSL_TRUSTSTORE_TYPE: JKS
+      KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+      KAFKA_SSL_PROTOCOL: TLS
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      
+            # ДОБАВИТЬ эти настройки:
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: ""  # Пустая строка
+      KAFKA_SASL_ENABLED_MECHANISMS: ""  # Пустая строка
+      KAFKA_OPTS: >
+        -Djava.security.auth.login.config=/dev/null
+        -Dzookeeper.sasl.client=false
+        -Dzookeeper.sasl.clientconfig=
+    volumes:
+      - ./data/kafka-secondary-3:/var/lib/kafka/data
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  # ========== MIRRORMAKER ==========
+  mirror-maker:
+    build:
+      context: .
+      dockerfile: Dockerfile.mirrormaker
+    image: confluentinc/cp-kafka-connect:7.4.0
+    container_name: mirror-maker
+    hostname: kafka-mirrormaker
+
+    depends_on:
+      - kafka-primary-1
+      - kafka-secondary-1
+    ports:
+      - "8080:8083"
+         
+    environment:
+       # Use environment variables instead of connect-distributed.properties
+      CONNECT_BOOTSTRAP_SERVERS: kafka-primary-1:9092,kafka-primary-2:9092,kafka-primary-3:9092
+      CONNECT_GROUP_ID: mm2-cluster
+      CONNECT_CONFIG_STORAGE_TOPIC: connect-configs
+      CONNECT_OFFSET_STORAGE_TOPIC: connect-offsets
+      CONNECT_STATUS_STORAGE_TOPIC: connect-statuses
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 3
+      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.converters.ByteArrayConverter
+      CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.converters.ByteArrayConverter
+        
+        # SSL для Connect
+      # Добавьте эти переменные
+      CONNECT_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.truststore.jks
+      CONNECT_SSL_TRUSTSTORE_PASSWORD: changeit
+      CONNECT_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka-mirrormaker.keystore.jks
+      CONNECT_SSL_KEYSTORE_PASSWORD: changeit
+      CONNECT_SSL_KEY_PASSWORD: changeit
+      CONNECT_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+        
+        # Плагины
+      CONNECT_PLUGIN_PATH: "/usr/share/java,/usr/share/confluent-hub-components"
+        
+        # REST API
+      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-mirrormaker
+      CONNECT_REST_PORT: 8083
+      CONNECT_REST_LISTENERS: http://0.0.0.0:8083
+        
+        # Logging
+      CONNECT_LOG4J_APPENDER_STDOUT_LAYOUT_CONVERSIONPATTERN: "[%d] %p %X{connector.context}%m (%c:%L)%n"
+       
+        # Heap
+      CONNECT_HEAP_OPTS: "-Xmx1024M -Xms512M"
+      
+      CONNECT_SOURCE_CLUSTER_ALIAS: "primary"
+      CONNECT_SOURCE_BOOTSTRAP_SERVERS: "kafka-primary-1:9092,kafka-primary-2:9092,kafka-primary-3:9092"
+      CONNECT_SOURCE_SECURITY_PROTOCOL: "SSL"
+      CONNECT_SOURCE_SSL_TRUSTSTORE_LOCATION: "/etc/kafka/secrets/kafka.truststore.jks"
+      CONNECT_SOURCE_SSL_TRUSTSTORE_PASSWORD: "changeit"
+      CONNECT_SOURCE_SSL_KEYSTORE_LOCATION: "/etc/kafka/secrets/kafka-mirrormaker.keystore.jks"
+      CONNECT_SOURCE_SSL_KEYSTORE_PASSWORD: "changeit"
+    
+      # Конфигурация для записи в secondary
+      CONNECT_TARGET_CLUSTER_ALIAS: "secondary"
+      CONNECT_TARGET_BOOTSTRAP_SERVERS: "kafka-secondary-1:9092,kafka-secondary-2:9092,kafka-secondary-3:9092"
+      CONNECT_TARGET_SECURITY_PROTOCOL: "SSL"
+      CONNECT_TARGET_SSL_TRUSTSTORE_LOCATION: "/etc/kafka/secrets/kafka.truststore.jks"
+      CONNECT_TARGET_SSL_TRUSTSTORE_PASSWORD: "changeit"
+      CONNECT_TARGET_SSL_KEYSTORE_LOCATION: "/etc/kafka/secrets/kafka-mirrormaker.keystore.jks"
+      CONNECT_TARGET_SSL_KEYSTORE_PASSWORD: "changeit"
+      CONNECT_SASL_MECHANISM: ""
+      KAFKA_OPTS: "-Djava.security.auth.login.config=/dev/null" 
+    volumes:
+      - ./config/connect-log4j.properties:/etc/kafka/connect-log4j.properties
+      - ./config/connect-mirror-maker.properties:/etc/kafka/connect-mirror-maker.properties
+      - ./scripts/start-mm2.sh:/scripts/start-mm2.sh
+      - ./secrets:/etc/kafka/secrets:ro
+      
+    command: >
+      bash -c "
+      /scripts/start-mm2.sh
+      "
+          
+    restart: unless-stopped
+    
+    
+
+  # ========== KAFKA UI ==========
+ 
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    hostname: kafka-ui
+    depends_on:
+      - kafka-primary-1
+      - kafka-secondary-1
+    ports:
+      - "8081:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: "Primary Cluster"
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka-primary-1:9092,kafka-primary-2:9092,kafka-primary-3:9092"
+      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: "SSL"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION: "/etc/kafka/secrets/kafka.truststore.jks"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_PASSWORD: "changeit"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_KEYSTORE_LOCATION: "/etc/kafka/secrets/client.keystore.jks"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_KEYSTORE_PASSWORD: "changeit"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_KEY_PASSWORD: "changeit"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      
+      KAFKA_CLUSTERS_1_NAME: "Secondary Cluster"
+      KAFKA_CLUSTERS_1_BOOTSTRAPSERVERS: "kafka-secondary-1:9092,kafka-secondary-2:9092,kafka-secondary-3:9092"
+      KAFKA_CLUSTERS_1_PROPERTIES_SECURITY_PROTOCOL: "SSL"
+      KAFKA_CLUSTERS_1_PROPERTIES_SSL_TRUSTSTORE_LOCATION: "/etc/kafka/secrets/kafka.truststore.jks"
+      KAFKA_CLUSTERS_1_PROPERTIES_SSL_TRUSTSTORE_PASSWORD: "changeit"
+      KAFKA_CLUSTERS_1_PROPERTIES_SSL_KEYSTORE_LOCATION: "/etc/kafka/secrets/client.keystore.jks"
+      KAFKA_CLUSTERS_1_PROPERTIES_SSL_KEYSTORE_PASSWORD: "changeit"
+      KAFKA_CLUSTERS_1_PROPERTIES_SSL_KEY_PASSWORD: "changeit"
+      KAFKA_CLUSTERS_1_PROPERTIES_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: ""
+      
+      DYNAMIC_CONFIG_ENABLED: "true"
+      
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro
+    restart: unless-stopped
+
+  # ========== ELASTICSEARCH И KIBANA ==========
+  
+  
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: kibana
+    hostname: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ========== POSTGRESQL ==========
+  
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  # Elasticsearch
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+  
+  # PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: kafka_app_db
+      POSTGRES_USER: kafka_user
+      POSTGRES_PASSWORD: kafka_password
+    ports:
+      - "5432:5432"
+  
+  # Kafka Streams Processor
+  kafka-streams-processor:
+    build:
+      context: ./python-app
+      dockerfile: Dockerfile
+    depends_on:
+      - elasticsearch
+      - postgres
+    command: python kafka_streams_processor.py
+  
+  # SHOP API
+  shop-api:
+    build:
+      context: ./python-app
+      dockerfile: Dockerfile
+    command: python shop_api.py
+  
+  # CLIENT API
+  client-api:
+    build:
+      context: ./python-app
+      dockerfile: Dockerfile
+    stdin_open: true
+    tty: true
+    depends_on:
+      - elasticsearch
+      - postgres
+    command: python client_api.py

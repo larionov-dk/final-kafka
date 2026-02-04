@@ -1,0 +1,35 @@
+
+# 1. Запустите с отключенным ACL
+docker-compose down -v
+docker-compose up -d
+
+# 2. Подождите запуска
+sleep 30
+
+# 3. Настройте ACL для primary
+docker exec kafka-primary-1 kafka-acls --bootstrap-server kafka-primary-1:9092 --command-config /etc/kafka/secrets/client-ssl.properties --add --allow-principal User:kafka-primary-1 --operation All --topic '*' --cluster
+
+# 4. Настройте ACL для secondary  
+docker exec kafka-secondary-1 kafka-acls --bootstrap-server kafka-secondary-1:9092 --command-config /etc/kafka/secrets/client-ssl.properties --add --allow-principal User:kafka-secondary-1 --operation All --topic '*' --cluster
+
+# 5. Включите ACL в конфиге и перезапустите
+
+
+docker exec kafka-primary-1 kafka-topics --bootstrap-server kafka-primary-1:9092 --list --command-config /etc/kafka/secrets/client-ssl.properties
+
+# Проверьте secondary кластер  
+docker exec kafka-secondary-1 kafka-topics --bootstrap-server kafka-secondary-1:9092 --list --command-config /etc/kafka/secrets/client-ssl.properties
+
+
+
+docker exec kafka-primary-1 kafka-acls --bootstrap-server kafka-primary-1:9092 --command-config /etc/kafka/secrets/client-ssl.properties  --add --allow-principal User:kafka-primary-1 --operation All --cluster
+
+docker exec kafka-primary-1 kafka-acls --bootstrap-server kafka-primary-1:9092 --command-config /etc/kafka/secrets/client-ssl.properties  --add --allow-principal User:kafka-primary-2 --operation All --cluster
+
+docker exec kafka-primary-1 kafka-acls --bootstrap-server kafka-primary-1:9092 --command-config /etc/kafka/secrets/client-ssl.properties  --add --allow-principal User:kafka-primary-3 --operation All --cluster
+
+
+docker exec kafka-primary-1 kafka-topics --bootstrap-server localhost:9092 --list --command-config /etc/kafka/secrets/client-ssl.properties
+
+
+s
