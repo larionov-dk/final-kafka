@@ -1,0 +1,14 @@
+{
+  "name": "file-sink-filtered-products",
+  "config": {
+    "connector.class": "FileStreamSink",
+    "tasks.max": "1",
+    "topics": "shop.products.filtered",
+    "file": "/tmp/kafka-connect-output/filtered-products.json",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+    "errors.log.enable": "true",
+    "errors.log.include.messages": "true"
+  }
+}

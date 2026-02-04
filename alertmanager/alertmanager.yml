@@ -1,0 +1,19 @@
+global:
+  # Configure your email settings here
+  # smtp_smarthost: 'smtp.gmail.com:587'
+  # smtp_from: 'alertmanager@yourdomain.com'
+  # smtp_auth_username: 'your-email@gmail.com'
+  # smtp_auth_password: 'your-app-password'
+
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'webhook-notifications'
+
+receivers:
+  - name: 'webhook-notifications'
+    webhook_configs:
+      - url: 'http://localhost:5000/webhook'
+        send_resolved: true
