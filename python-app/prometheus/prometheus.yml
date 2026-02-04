@@ -1,0 +1,51 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "alerts.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+scrape_configs:
+  # Kafka brokers JMX metrics
+  - job_name: 'kafka-brokers-jmx'
+    static_configs:
+      - targets:
+        - 'kafka-primary-1:9999'
+        - 'kafka-primary-2:9999'
+        - 'kafka-primary-3:9999'
+        - 'kafka-secondary-1:9999'
+        - 'kafka-secondary-2:9999'
+        - 'kafka-secondary-3:9999'
+    metrics_path: /metrics
+
+  # ZooKeeper JMX metrics
+  - job_name: 'zookeeper-jmx'
+    static_configs:
+      - targets:
+        - 'zookeeper-primary:9999'
+        - 'zookeeper-secondary:9999'
+    metrics_path: /metrics
+
+  # Kafka Connect metrics
+  - job_name: 'kafka-connect'
+    static_configs:
+      - targets:
+        - 'mirror-maker:9999'
+        - 'kafka-connect-file:9999'
+    metrics_path: /metrics
+
+  # Node exporter (system metrics)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

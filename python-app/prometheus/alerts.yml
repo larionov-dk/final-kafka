@@ -1,0 +1,101 @@
+groups:
+  - name: kafka_alerts
+    rules:
+      # Alert when a Kafka broker is down
+      - alert: KafkaBrokerDown
+        expr: up{job="kafka-brokers-jmx"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: kafka
+        annotations:
+          summary: "Kafka broker {{ $labels.instance }} is down"
+          description: "Kafka broker {{ $labels.instance }} has been down for more than 1 minute."
+
+      # Alert when ZooKeeper is down
+      - alert: ZooKeeperDown
+        expr: up{job="zookeeper-jmx"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: zookeeper
+        annotations:
+          summary: "ZooKeeper {{ $labels.instance }} is down"
+          description: "ZooKeeper instance {{ $labels.instance }} has been down for more than 30 seconds."
+
+      # Alert on under-replicated partitions
+      - alert: KafkaUnderReplicatedPartitions
+        expr: kafka_cluster_partition_underreplicated > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "Kafka has under-replicated partitions"
+          description: "Cluster has {{ $value }} under-replicated partitions for more than 5 minutes."
+
+      # Alert on offline partitions
+      - alert: KafkaOfflinePartitions
+        expr: kafka_controller_offline_partitions_count > 0
+        for: 2m
+        labels:
+          severity: critical
+          service: kafka
+        annotations:
+          summary: "Kafka has offline partitions"
+          description: "Cluster has {{ $value }} offline partitions."
+
+      # Alert on high request latency
+      - alert: KafkaHighRequestLatency
+        expr: rate(kafka_network_requestmetrics_totaltimems{request="Produce"}[5m]) > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "High Kafka produce request latency"
+          description: "Produce request latency is high ({{ $value }}ms) on {{ $labels.instance }}"
+
+      # Alert on high error rate
+      - alert: KafkaHighErrorRate
+        expr: rate(kafka_network_requestmetrics_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "High Kafka error rate"
+          description: "Error rate is high on {{ $labels.instance }}"
+
+      # Alert on low disk space
+      - alert: KafkaLowDiskSpace
+        expr: node_filesystem_avail_bytes{mountpoint="/var/lib/kafka/data"} / node_filesystem_size_bytes{mountpoint="/var/lib/kafka/data"} * 100 < 10
+        for: 5m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "Low disk space on Kafka broker"
+          description: "Disk space is less than 10% on {{ $labels.instance }}"
+
+      # Alert on high CPU usage
+      - alert: KafkaHighCPU
+        expr: rate(process_cpu_seconds_total{job="kafka-brokers-jmx"}[5m]) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "High CPU usage on Kafka broker"
+          description: "CPU usage is above 80% on {{ $labels.instance }}"
+
+      # Alert on high memory usage
+      - alert: KafkaHighMemory
+        expr: (jvm_memory_bytes_used{area="heap"} / jvm_memory_bytes_max{area="heap"}) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "High memory usage on Kafka broker"
+          description: "Heap memory usage is above 90% on {{ $labels.instance }}"

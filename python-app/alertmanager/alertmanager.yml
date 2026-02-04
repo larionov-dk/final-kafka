@@ -1,0 +1,33 @@
+global:
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'alertmanager@yourdomain.com'
+  smtp_auth_username: 'your-email@gmail.com'
+  smtp_auth_password: 'your-app-password'
+
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'email-notifications'
+
+  routes:
+    - match:
+        severity: critical
+      receiver: 'critical-notifications'
+      group_interval: 5s
+      repeat_interval: 5m
+
+receivers:
+  - name: 'email-notifications'
+    email_configs:
+      - to: 'admin@yourdomain.com'
+        send_resolved: true
+
+  - name: 'critical-notifications'
+    email_configs:
+      - to: 'oncall-team@yourdomain.com'
+        send_resolved: true
+    webhook_configs:
+      - url: 'http://webhook-service/alert'
+        send_resolved: true

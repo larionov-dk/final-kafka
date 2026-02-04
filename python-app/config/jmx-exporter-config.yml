@@ -1,0 +1,70 @@
+---
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+rules:
+  # Special cases and specific patterns
+  - pattern: kafka.server<type=(.+), name=(.+), clientId=(.+), topic=(.+), partition=(.+)><>Value
+    name: kafka_server_$1_$2
+    labels:
+      clientId: "$3"
+      topic: "$4"
+      partition: "$5"
+  - pattern: kafka.server<type=(.+), name=(.+), clientId=(.+), brokerHost=(.+), brokerPort=(.+)><>Value
+    name: kafka_server_$1_$2
+    labels:
+      clientId: "$3"
+      broker: "$4:$5"
+  # Generic per-second counters with 30-second rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*><>Count
+    name: kafka_$1_$2_$3_total
+    type: COUNTER
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*, (.+)=(.+)><>Count
+    name: kafka_$1_$2_$3_total
+    labels:
+      "$4": "$5"
+    type: COUNTER
+  # Generic per-second counters - 15 min rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*><>FifteenMinuteRate
+    name: kafka_$1_$2_$3_15min_rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*, (.+)=(.+)><>FifteenMinuteRate
+    name: kafka_$1_$2_$3_15min_rate
+    labels:
+      "$4": "$5"
+  # Generic per-second counters - 5 min rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*><>FiveMinuteRate
+    name: kafka_$1_$2_$3_5min_rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*, (.+)=(.+)><>FiveMinuteRate
+    name: kafka_$1_$2_$3_5min_rate
+    labels:
+      "$4": "$5"
+  # Generic per-second counters - Mean rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*><>MeanRate
+    name: kafka_$1_$2_$3_mean_rate
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)PerSec\w*, (.+)=(.+)><>MeanRate
+    name: kafka_$1_$2_$3_mean_rate
+    labels:
+      "$4": "$5"
+  # Generic gauges
+  - pattern: kafka.(\w+)<type=(.+), name=(.+)><>Value
+    name: kafka_$1_$2_$3
+  - pattern: kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+)><>Value
+    name: kafka_$1_$2_$3
+    labels:
+      "$4": "$5"
+  # Emulate Prometheus 'Summary' type for histogram metrics
+  - pattern: kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+), (.+)=(.+)><>Count
+    name: kafka_$1_$2_$3_count
+    labels:
+      "$4": "$5"
+      "$6": "$7"
+  - pattern: kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+), (.+)=(.+)><>(\d+)thPercentile
+    name: kafka_$1_$2_$3
+    labels:
+      "$4": "$5"
+      "$6": "$7"
+      quantile: "0.$8"
+  # Zookeeper metrics
+  - pattern: org.apache.ZooKeeperService<name0=ReplicatedServer_id(\\d+)><>(\\w+)
+    name: zookeeper_$2
+    labels:
+      member_id: "$1"

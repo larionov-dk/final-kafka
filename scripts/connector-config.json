@@ -1,0 +1,25 @@
+﻿{
+  "name": "mirror-source-connector",
+  "config": {
+    "connector.class": "org.apache.kafka.connect.mirror.MirrorSourceConnector",
+    "tasks.max": "1",
+    "source.cluster.alias": "primary",
+    "target.cluster.alias": "secondary",
+    "source.cluster.bootstrap.servers": "kafka-primary-1:9092",
+    "target.cluster.bootstrap.servers": "kafka-secondary-1:9092",
+    "source.cluster.security.protocol": "SSL",
+    "target.cluster.security.protocol": "SSL",
+    "source.cluster.ssl.truststore.location": "/etc/kafka/secrets/kafka.truststore.jks",
+    "source.cluster.ssl.truststore.password": "changeit",
+    "source.cluster.ssl.keystore.location": "/etc/kafka/secrets/kafka-mirrormaker.keystore.jks",
+    "source.cluster.ssl.keystore.password": "changeit",
+    "source.cluster.ssl.key.password": "changeit",
+    "target.cluster.ssl.truststore.location": "/etc/kafka/secrets/kafka.truststore.jks",
+    "target.cluster.ssl.truststore.password": "changeit",
+    "target.cluster.ssl.keystore.location": "/etc/kafka/secrets/kafka-mirrormaker.keystore.jks",
+    "target.cluster.ssl.keystore.password": "changeit",
+    "target.cluster.ssl.key.password": "changeit",
+    "topics": ".*",
+    "groups": ".*"
+  }
+}

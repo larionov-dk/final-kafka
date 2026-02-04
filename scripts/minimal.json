@@ -1,0 +1,8 @@
+﻿{
+  "name": "mirror-source-connector",
+  "config": {
+    "connector.class": "org.apache.kafka.connect.mirror.MirrorSourceConnector",
+    "tasks.max": "1",
+    "topics": "test-topic"
+  }
+}

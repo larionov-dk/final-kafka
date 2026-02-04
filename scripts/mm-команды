@@ -1,0 +1,11 @@
+# Проверить доступность Connect
+curl http://localhost:8083/
+
+# Проверить существующие коннекторы
+curl http://localhost:8083/connectors
+
+# Проверить статус конкретного коннектора
+curl http://localhost:8083/connectors/mirror-source-connector/status
+
+# Удалить коннектор (если нужно пересоздать)
+curl -X DELETE http://localhost:8083/connectors/mirror-source-connector

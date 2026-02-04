@@ -1,0 +1,76 @@
+[
+  {
+    "product_id": "12345",
+    "name": "Умные часы XYZ",
+    "description": "Умные часы с функцией мониторинга здоровья, GPS и уведомлениями.",
+    "price": {
+      "amount": 4999.99,
+      "currency": "RUB"
+    },
+    "category": "Электроника",
+    "brand": "XYZ",
+    "stock": {
+      "available": 150,
+      "reserved": 20
+    },
+    "sku": "XYZ-12345",
+    "tags": ["умные часы", "гаджеты", "технологии"],
+    "images": [
+      {
+        "url": "https://example.com/images/product1.jpg",
+        "alt": "Умные часы XYZ - вид спереди"
+      }
+    ],
+    "specifications": {
+      "weight": "50g",
+      "dimensions": "42mm x 36mm x 10mm",
+      "battery_life": "24 hours"
+    },
+    "created_at": "2023-10-01T12:00:00Z",
+    "updated_at": "2023-10-10T15:30:00Z",
+    "index": "products",
+    "store_id": "store_001"
+  },
+  {
+    "product_id": "12346",
+    "name": "Смартфон ABC Pro",
+    "description": "Смартфон с мощным процессором и отличной камерой.",
+    "price": {
+      "amount": 29999.99,
+      "currency": "RUB"
+    },
+    "category": "Электроника",
+    "brand": "ABC",
+    "stock": {
+      "available": 75,
+      "reserved": 15
+    },
+    "sku": "ABC-67890",
+    "tags": ["смартфон", "телефон", "мобильный"],
+    "created_at": "2023-10-02T10:00:00Z",
+    "updated_at": "2023-10-11T14:20:00Z",
+    "index": "products",
+    "store_id": "store_002"
+  },
+  {
+    "product_id": "12347",
+    "name": "Книга 'Python для начинающих'",
+    "description": "Подробное руководство по программированию на Python.",
+    "price": {
+      "amount": 1499.99,
+      "currency": "RUB"
+    },
+    "category": "Книги",
+    "brand": "Издательство ABC",
+    "stock": {
+      "available": 200,
+      "reserved": 30
+    },
+    "sku": "BOOK-001",
+    "tags": ["книга", "программирование", "python"],
+    "created_at": "2023-10-03T09:00:00Z",
+    "updated_at": "2023-10-12T11:15:00Z",
+    "index": "products",
+    "store_id": "store_003"
+  }
+]
